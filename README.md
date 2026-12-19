@@ -395,7 +395,11 @@ file directly with `sage <file>.test.sg` and read the `[PASS]`/`[FAIL]` output.
 
 ## Project Status
 
-The project is currently in **v0.39.1 (Alpha)**.
+The project is currently in **v0.40.0 (Alpha)**.
+
+`sage check [file.sg]` validates a program (analysis and C generation) without invoking GCC, and
+`sage --help` lists every command; see the [CLI reference](docs/cli.md). Unexpected compiler
+exceptions are reported as `S901` (a compiler bug), distinct from tool failures (`S900`).
 
 Builds compile each generated module, declared native source, and C++ adapter into its own
 object and reuse unchanged objects from a content-addressed cache; `--clean` forces a full

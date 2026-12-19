@@ -1,4 +1,4 @@
-﻿using Sage.Ast;
+using Sage.Ast;
 using Sage.Core.Build;
 using Sage.Utilities;
 using System.Diagnostics;
@@ -55,6 +55,7 @@ namespace Sage.Core
                 var libraries = CollectLinkLibraries(parsedModules);
                 return LinkNativeBinary(generatedCFiles, cppAdapters, nativeSources, libraries, config, env);
             }
+            CompilerLogger.LogSuccess($"Check passed: {config.InputPath} ({parsedModules.Count} modules)");
             return 0;
         }
 
@@ -314,7 +315,7 @@ namespace Sage.Core
                 FileName = exePath,
                 UseShellExecute = false,
                 WorkingDirectory = Path.GetDirectoryName(exePath)
-            }) ?? throw new InvalidOperationException($"Could not start application: {exePath}");
+            }) ?? throw new ToolFailureException($"Could not start application: {exePath}");
 
             process.WaitForExit();
 #if DEBUG

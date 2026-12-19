@@ -146,7 +146,7 @@ namespace Sage.Core.Build
             {
                 ExceptionDispatchInfo.Capture(ordered[0]).Throw();
             }
-            throw new InvalidOperationException(string.Join(Environment.NewLine, ordered.Select(ex => ex.Message)));
+            throw new ToolFailureException(string.Join(Environment.NewLine, ordered.Select(ex => ex.Message)));
         }
     }
 }

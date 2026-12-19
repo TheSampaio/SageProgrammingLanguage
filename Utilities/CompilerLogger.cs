@@ -113,6 +113,18 @@ namespace Sage.Utilities
                 var targetToken = sce.OffendingToken ?? new Token(TokenType.Unknown, "", sce.Line, sce.Column);
                 LogError(targetToken, sce.ErrorCode, sce.Message);
             }
+            else if (!DiagnosticOutput.IsToolFailure(ex))
+            {
+                string file = CurrentFile ?? "sage";
+                Console.WriteLine($"{file}: error {DiagnosticCatalog.InternalErrorCode}: {DiagnosticOutput.InternalErrorMessage(ex)}");
+#if DEBUG
+                if (ex.StackTrace != null)
+                {
+                    Console.ForegroundColor = ConsoleColor.DarkGray;
+                    Console.WriteLine(ex.StackTrace);
+                }
+#endif
+            }
             else
             {
 #if DEBUG
