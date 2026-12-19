@@ -46,7 +46,7 @@ try {
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $probeDir 'bin/main.exe'))) 'Indexing must not link binaries.'
     $manifestText = Get-Content -LiteralPath (Join-Path $indexDir 'manifest.json') -Raw
     $manifest = $manifestText | ConvertFrom-Json
-    Assert-True ($manifest.entry -eq 'src/main.sg' -and @($manifest.modules).Count -eq 4 -and $manifest.compiler -match '^\d+\.\d+\.\d+$') 'Manifest must list the entry, compiler, and four modules.'
+    Assert-True ($manifest.entry -eq 'src/main.sg' -and @($manifest.modules).Count -eq 4 -and $manifest.compiler -match '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') 'Manifest must list the entry, compiler, and four modules.'
     Assert-True ($manifestText -notmatch [regex]::Escape($probeDir.Replace('\', '\\'))) 'The index must not contain machine paths.'
 
     # Shard content comes from compiler analysis: resolved call origins, contracts, and capabilities.

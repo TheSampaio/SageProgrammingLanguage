@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+jobs:
+  windows:
+    # Sage is verified on Windows with GCC (MinGW-w64). The hosted image ships MinGW-w64 GCC/G++ and curl.
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [Debug, Release]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Toolchain
+        shell: pwsh
+        run: |
+          gcc --version
+          g++ --version
+          dotnet --info
+      - name: Build
+        run: dotnet build Sage.csproj -c ${{ matrix.configuration }} -nologo
+      - name: Test
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/run-all.ps1 -CompilerDll bin/${{ matrix.configuration }}/net8.0/Sage.dll

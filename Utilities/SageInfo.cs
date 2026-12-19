@@ -7,10 +7,10 @@ namespace Sage.Utilities
     public static class SageInfo
     {
         /// <summary>Semantic version of the Sage compiler.</summary>
-        public const string Version = "0.41.0";
+        public const string Version = "1.1.0-rc.1";
 
         /// <summary>Release channel label shown alongside the version.</summary>
-        public const string Channel = "Alpha";
+        public const string Channel = "Release Candidate";
 
         /// <summary>Human-readable version string, e.g. "0.7.0 (Alpha)".</summary>
         public static string FullVersion => $"{Version} ({Channel})";

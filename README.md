@@ -395,7 +395,10 @@ file directly with `sage <file>.test.sg` and read the `[PASS]`/`[FAIL]` output.
 
 ## Project Status
 
-The project is currently in **v0.41.0 (Alpha)**.
+The project is currently in **v1.1.0-rc.1 (Release Candidate)**. See the
+[changelog](CHANGELOG.md), [release notes](docs/release-notes-1.1.0.md), and
+[known limitations](docs/known-limitations.md). Run the whole regression suite with
+`tests/run-all.ps1 -CompilerDll <Sage.dll>`.
 
 Integer literals are range-checked against fixed-width destinations, comparisons require compatible
 operands, constant integer division by zero and by-value recursive structs are rejected, and signed
