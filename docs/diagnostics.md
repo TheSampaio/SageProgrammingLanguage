@@ -100,6 +100,10 @@ are not language diagnostics, such as a missing entry point or a native toolchai
 | S110 | Member access must name a declared field. |  |
 | S111 | Only arrays and raw pointers can be indexed. |  |
 | S112 | An array index must be an integer. |  |
+| S113 | An integer literal must be representable in its fixed-width destination type. | Use a wider destination type or a value inside its range. |
+| S114 | Comparisons require two numeric values or two values of the same scalar, string, or pointer type. | Compare fields or converted values of matching types. |
+| S115 | Integer division and remainder by the constant zero are rejected. |  |
+| S116 | A struct cannot contain itself by value, directly or through other structs or arrays. | Store the recursive part outside the struct, for example in a collection indexed by position. |
 
 ### Unsafe contexts
 

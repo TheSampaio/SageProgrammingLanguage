@@ -127,6 +127,23 @@ namespace Sage.Core
         /// <summary>Determines if a type is a numeric scalar (Sage primitive or C interop alias).</summary>
         public static bool IsNumeric(string type) => NumericHierarchy.Contains(type) || CNumericTypes.Contains(type);
 
+        /// <summary>
+        /// Inclusive value range of a fixed-width Sage integer type, or null for any other type. C interop
+        /// aliases are excluded because their width is platform-defined.
+        /// </summary>
+        public static (System.Numerics.BigInteger Min, System.Numerics.BigInteger Max)? GetIntegerRange(string type) => type switch
+        {
+            "i8" => (sbyte.MinValue, sbyte.MaxValue),
+            "u8" => (byte.MinValue, byte.MaxValue),
+            "i16" => (short.MinValue, short.MaxValue),
+            "u16" => (ushort.MinValue, ushort.MaxValue),
+            "i32" => (int.MinValue, int.MaxValue),
+            "u32" => (uint.MinValue, uint.MaxValue),
+            "i64" => (long.MinValue, long.MaxValue),
+            "u64" => (ulong.MinValue, ulong.MaxValue),
+            _ => null,
+        };
+
         /// <summary>Determines if a type is a floating-point scalar.</summary>
         public static bool IsFloatingPoint(string type) => type is "f32" or "f64" or "c_float" or "c_double";
 

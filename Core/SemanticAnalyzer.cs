@@ -526,7 +526,11 @@ namespace Sage.Core
             RequireValueContract(node.Left);
             RequireValueContract(node.Right);
 
-            if (IsComparisonOp(node.Operator)) return "b8";
+            if (IsComparisonOp(node.Operator))
+            {
+                RequireComparable(node, lhs, rhs);
+                return "b8";
+            }
 
             if (IsLogicalOp(node.Operator))
             {
@@ -536,7 +540,27 @@ namespace Sage.Core
             }
 
             string? dominantType = TypeSystem.GetDominantType(lhs, rhs);
-            return dominantType ?? throw new CompilerException(node, "S108", $"Invalid arithmetic: {lhs} and {rhs}");
+            if (dominantType == null) throw new CompilerException(node, "S108", $"Invalid arithmetic: {lhs} and {rhs}");
+            if (node.Operator is TokenType.Slash or TokenType.Percent && !TypeSystem.IsFloatingPoint(dominantType) &&
+                TryGetIntegerLiteral(node.Right, out var divisor) && divisor.IsZero)
+                throw new CompilerException(node.Right, "S115", "Integer division or remainder by the constant zero is undefined behavior.");
+            return dominantType;
+        }
+
+        /// <summary>
+        /// Comparisons accept two numeric scalars, or two values of the same scalar, string, or raw pointer
+        /// type. Structs and arrays have no comparison operator in C, and mixing unrelated types
+        /// (e.g. <c>i32 == b8</c>) is rejected instead of being compared by their C representation.
+        /// </summary>
+        private void RequireComparable(BinaryExpressionNode node, string lhs, string rhs)
+        {
+            lhs = TypeSystem.IsBorrowType(lhs) ? TypeSystem.GetBorrowedType(lhs) : lhs;
+            rhs = TypeSystem.IsBorrowType(rhs) ? TypeSystem.GetBorrowedType(rhs) : rhs;
+            if (TypeSystem.IsNumeric(lhs) && TypeSystem.IsNumeric(rhs)) return;
+            bool comparableKind = lhs is "b8" or "str" || TypeSystem.IsRawPointer(lhs) || TypeSystem.IsCInteropType(lhs);
+            if (lhs == rhs && comparableKind) return;
+            if (TypeSystem.AreTypesCompatible(lhs, rhs) && TypeSystem.IsRawPointer(rhs)) return;
+            throw new CompilerException(node, "S114", $"Cannot compare '{lhs}' with '{rhs}'.");
         }
 
         private bool IsContextualNull(AstNode node) => node is IdentifierNode { Name: "null" } && _symbolTable.Resolve("null") == null;
@@ -772,7 +796,11 @@ namespace Sage.Core
                 if (!TypeSystem.AreTypesCompatible(targetType, sourceType) &&
                     !IsAutoPromotableLiteral(targetType, expression))
                     throw new CompilerException(expression, code, $"{description} requires '{targetType}', but received '{sourceType}'.");
-                if (expression is LiteralNode literal) literal.TypeName = targetType;
+                if (expression is LiteralNode literal)
+                {
+                    literal.TypeName = targetType;
+                    RequireRepresentableInteger(literal, targetType);
+                }
             }
             expression.VariableType = targetType;
             return targetType;
@@ -996,9 +1024,14 @@ namespace Sage.Core
 
         public string Visit(WhileNode node)
         {
-            CheckCondition(node.Condition);
+            // The condition runs on every iteration, so it belongs to the repeated path: moving or
+            // deleting an outer owner there would release it more than once (S145).
             _loopDepth++;
-            try { node.Body.Accept(this); }
+            try
+            {
+                CheckCondition(node.Condition);
+                node.Body.Accept(this);
+            }
             finally { _loopDepth--; }
             return "none";
         }
@@ -1007,10 +1040,11 @@ namespace Sage.Core
         {
             _symbolTable.EnterScope();
             node.Initializer?.Accept(this);
-            if (node.Condition != null) CheckCondition(node.Condition);
             _loopDepth++;
             try
             {
+                // Like the body and increment, the condition is evaluated on every iteration.
+                if (node.Condition != null) CheckCondition(node.Condition);
                 node.Body.Accept(this);
                 node.Increment?.Accept(this);
             }
@@ -1150,6 +1184,7 @@ namespace Sage.Core
             }
             if (node.Fields.Any(field => TypeSystem.IsBorrowType(field.Type)))
                 throw new CompilerException(node, "S173", "Struct fields cannot store borrowed references yet.");
+            RejectRecursiveStruct(node);
             RegisterStructDefinition(node);
             _symbolTable.Define(node.Name, "struct");
             _validatedStructs.Add(node.Name);
@@ -1251,6 +1286,29 @@ namespace Sage.Core
             StructInitializationNode => "a struct initializer",
             _ => ""
         };
+
+        /// <summary>
+        /// A struct cannot contain itself by value, directly, through a fixed array, or through other structs:
+        /// such a type has infinite size and no C layout. Pointer and borrow fields are indirections and allowed.
+        /// </summary>
+        private void RejectRecursiveStruct(StructDeclarationNode node)
+        {
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            var pending = new Stack<StructDeclarationNode>([node]);
+            while (pending.Count > 0)
+            {
+                foreach (var field in pending.Pop().Fields)
+                {
+                    if (TypeSystem.IsRawPointer(field.Type) || TypeSystem.IsBorrowType(field.Type)) continue;
+                    string valueType = TypeSystem.IsArrayType(field.Type) ? TypeSystem.GetArrayBaseType(field.Type) : field.Type;
+                    if (valueType == node.Name)
+                        throw new CompilerException(node, "S116",
+                            $"Struct '{node.Name}' contains itself by value through field '{field.Name}' and would have infinite size.");
+                    if (visited.Add(valueType) && _structDeclarations.TryGetValue(valueType, out var nested))
+                        pending.Push(nested);
+                }
+            }
+        }
 
         private void RegisterStructDefinition(StructDeclarationNode node)
         {
@@ -1400,6 +1458,18 @@ namespace Sage.Core
         {
             if (TypeSystem.IsArrayType(type) && TypeSystem.GetArraySize(type) <= 0)
                 throw new CompilerException(declaration, "S187", $"Fixed-array type '{type}' requires a positive length representable as i32.");
+        }
+
+        /// <summary>
+        /// Rejects an integer literal that the destination integer type cannot represent, so C never
+        /// truncates or wraps a constant silently (e.g. <c>var x: i8 = 300;</c>).
+        /// </summary>
+        private static void RequireRepresentableInteger(LiteralNode literal, string targetType)
+        {
+            if (TypeSystem.GetIntegerRange(targetType) is not var (min, max)) return;
+            if (!BigInteger.TryParse(literal.Value.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)) return;
+            if (value < min || value > max)
+                throw new CompilerException(literal, "S113", $"Integer literal {value} does not fit in '{targetType}' [{min}, {max}].");
         }
 
         private static bool TryGetIntegerLiteral(AstNode expression, out BigInteger value)

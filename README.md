@@ -395,7 +395,12 @@ file directly with `sage <file>.test.sg` and read the `[PASS]`/`[FAIL]` output.
 
 ## Project Status
 
-The project is currently in **v0.40.0 (Alpha)**.
+The project is currently in **v0.41.0 (Alpha)**.
+
+Integer literals are range-checked against fixed-width destinations, comparisons require compatible
+operands, constant integer division by zero and by-value recursive structs are rejected, and signed
+overflow wraps (`-fwrapv`); see [arithmetic](docs/arithmetic.md). Loop conditions count as repeated
+paths for ownership (S145).
 
 `sage check [file.sg]` validates a program (analysis and C generation) without invoking GCC, and
 `sage --help` lists every command; see the [CLI reference](docs/cli.md). Unexpected compiler

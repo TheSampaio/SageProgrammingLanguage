@@ -131,7 +131,7 @@ any C is generated:
 - Copy vs. move is inferred from composition. Scalars and structs of Copy
   fields copy. Native resources and same-file resource structs move; the source
   is unavailable afterwards (S140), including after a branch that may have moved
-  it (S142) or a repeated loop path (S145).
+  it (S142) or a repeated loop path, including a `while`/`for` condition (S145, v0.41.0).
 - Every owned native handle has exactly one owner. Cleanup runs once at scope
   exit, early return, and loop iteration exit, in reverse declaration order and
   recursively through struct fields and arrays. Moved-from, empty, and replaced
