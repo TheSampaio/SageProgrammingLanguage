@@ -1,4 +1,4 @@
-﻿using Sage.Utilities;
+using Sage.Utilities;
 
 namespace Sage.Core
 {
@@ -31,7 +31,7 @@ namespace Sage.Core
             var objectFiles = Directory.GetFiles(objectDirectory, "*.obj");
             if (objectFiles.Length == 0)
             {
-                throw new InvalidOperationException("No object files found to link. Ensure the compiler backend has finished successfully.");
+                throw new ToolFailureException("No object files found to link. Ensure the compiler backend has finished successfully.");
             }
 
             CompilerLogger.LogInfo("Linking object files...");
@@ -54,7 +54,7 @@ namespace Sage.Core
             {
                 // Log the failure to the console and wrap the exception for higher-level handling
                 CompilerLogger.LogFatal(ex);
-                throw new Exception("Linking failed. Verify that the linker is in your PATH and object files are compatible.", ex);
+                throw new ToolFailureException("Linking failed. Verify that the linker is in your PATH and object files are compatible.", ex);
             }
         }
     }

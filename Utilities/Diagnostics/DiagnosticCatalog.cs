@@ -9,6 +9,9 @@ namespace Sage.Utilities
         /// <summary>Code used for failures that are not language diagnostics (missing files, native toolchain errors).</summary>
         public const string ToolFailureCode = "S900";
 
+        /// <summary>Code used for unexpected exceptions inside the compiler (defects, never user errors).</summary>
+        public const string InternalErrorCode = "S901";
+
         private static readonly Dictionary<string, (string Rule, string? Suggestion)> Entries = new(StringComparer.Ordinal)
         {
             ["S000"] = ("Source text may contain only recognized characters.", null),
@@ -35,6 +38,13 @@ namespace Sage.Utilities
             ["S110"] = ("Member access must name a declared field.", null),
             ["S111"] = ("Only arrays and raw pointers can be indexed.", null),
             ["S112"] = ("An array index must be an integer.", null),
+            ["S113"] = ("An integer literal must be representable in its fixed-width destination type.",
+                "Use a wider destination type or a value inside its range."),
+            ["S114"] = ("Comparisons require two numeric values or two values of the same scalar, string, or pointer type.",
+                "Compare fields or converted values of matching types."),
+            ["S115"] = ("Integer division and remainder by the constant zero are rejected.", null),
+            ["S116"] = ("A struct cannot contain itself by value, directly or through other structs or arrays.",
+                "Store the recursive part outside the struct, for example in a collection indexed by position."),
             ["S120"] = ("A raw pointer in a function signature requires an unsafe function.",
                 "Declare the function 'unsafe func', or use a safe reference."),
             ["S121"] = ("A raw pointer variable requires an unsafe context.",
@@ -113,7 +123,29 @@ namespace Sage.Utilities
             ["S216"] = ("Only numbers, 'b8' and 'str' values can be interpolated.", "Interpolate a field or a converted value instead."),
             ["S217"] = ("A format specifier must fit the interpolated value's type.", "Use flags, width, precision and a conversion allowed for that type; see docs/strings.md."),
             ["S900"] = ("The compiler or an external tool (file system, native toolchain) failed before producing a language diagnostic.", null),
+            ["S901"] = ("The compiler must report invalid input as a language diagnostic; an unexpected internal failure is a compiler bug.",
+                "Report the issue with the smallest source that reproduces it."),
         };
+
+        /// <summary>
+        /// Stable category per code range, matching the sections of <c>docs/diagnostics.md</c>. Ranges are
+        /// inclusive and ordered; a new code inherits the category of the range it falls into.
+        /// </summary>
+        private static readonly (int Last, string Category)[] Categories =
+        [
+            (99, "syntax"), (119, "types"), (129, "unsafe"), (139, "allocation"), (149, "ownership"),
+            (159, "declarations"), (169, "calls"), (179, "borrowing"), (189, "arrays"), (199, "resources"),
+            (213, "interop"), (229, "strings"), (999, "tooling"),
+        ];
+
+        /// <summary>Returns the category of a code (e.g. <c>ownership</c> for S140), or null for a malformed code.</summary>
+        public static string? CategoryFor(string code)
+        {
+            if (code.Length != 4 || code[0] != 'S' || !int.TryParse(code.AsSpan(1), out int number)) return null;
+            foreach (var (last, category) in Categories)
+                if (number <= last) return category;
+            return null;
+        }
 
         /// <summary>All catalogued codes in ascending order.</summary>
         public static IEnumerable<string> Codes => Entries.Keys.OrderBy(code => code, StringComparer.Ordinal);

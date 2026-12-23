@@ -27,13 +27,22 @@
             }
 #endif
 
-            if (args.Length == 0) throw new ArgumentException("Usage: sage <command> OR sage <file>");
+            if (args.Length == 0) throw new ArgumentException("Usage: sage <command> OR sage <file>. Run 'sage --help' for details.");
 
             bool verbose = args.Contains("--verbose");
             bool clean = args.Contains("--clean");
-            string command = args.FirstOrDefault(a => !a.StartsWith('-')) ?? "";
+            string[] positional = args.Where(a => !a.StartsWith('-')).ToArray();
+            string command = positional.FirstOrDefault() ?? "";
 
             string autoPath = Path.Combine(Directory.GetCurrentDirectory(), "src", "main.sg");
+
+            if (command.Equals("check", StringComparison.OrdinalIgnoreCase))
+            {
+                // Front end and C generation only: no native toolchain, no executable, nothing is run.
+                string checkPath = positional.Length > 1 ? Path.GetFullPath(positional[1]) : autoPath;
+                ValidateEntry(checkPath);
+                return new CompilerConfig(checkPath, verbose, false, false, clean);
+            }
 
             if (command.Equals("run", StringComparison.OrdinalIgnoreCase))
             {

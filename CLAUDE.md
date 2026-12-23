@@ -32,7 +32,10 @@ fallback, so it exercises the real CLI/argument path.
 
 Unit tests are Sage programs under `Sandbox/tests/*.test.sg` that use the `test` std module and
 print `[PASS]`/`[FAIL]` lines. Run one with `Sage.dll <file>` and count the markers. After any
-compiler change, run the whole suite in Debug **and** Release and confirm 0 failures.
+compiler change, run the whole suite in Debug **and** Release and confirm 0 failures:
+`tests/run-all.ps1 -CompilerDll bin/<Config>/net8.0/Sage.dll` (scripts + Sandbox programs; run the
+two configurations sequentially, they share `Sandbox/obj`). `sage check <file>` validates without
+GCC. Record user-visible changes in `CHANGELOG.md` and limits in `docs/known-limitations.md`.
 
 ## Golden rules
 

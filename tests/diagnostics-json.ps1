@@ -46,6 +46,7 @@ try {
         Assert-True ($items.Count -eq 1) "Expected exactly one diagnostic, got $($items.Count)."
         $d = $items[0]
         Assert-True ($d.code -eq 'S140' -and $d.severity -eq 'error' -and $d.file -eq 'main.sg') 'Wrong code, severity, or file.'
+        Assert-True ($d.schemaVersion -eq '1.1' -and $d.category -eq 'ownership') 'Diagnostics must carry schemaVersion 1.1 and their category.'
         Assert-True ($d.line -eq 6 -and $d.column -eq 10) 'Wrong location.'
         Assert-True ($d.path -eq (Resolve-Path -LiteralPath $moved).Path) 'The absolute source path must accompany the file name.'
         Assert-True ($d.message -match "passing it to 'take'") 'The message must name the invalidating operation.'
@@ -84,6 +85,7 @@ try {
     $missing = Invoke-Sage @('--diagnostics', 'json', (Join-Path $probeDir 'absent.sg'))
     $d = @(Get-JsonDiagnostics $missing)[0]
     Assert-True ($missing.Exit -eq 1 -and $d.code -eq 'S900' -and -not $d.file) 'Tool failures must use S900 and omit the file.'
+    Assert-True ($d.category -eq 'tooling') 'S900 must be categorized as tooling.'
 
     # Unknown formats are rejected; human remains selectable explicitly.
     $bad = Invoke-Sage @('--diagnostics', 'xml', $moved)

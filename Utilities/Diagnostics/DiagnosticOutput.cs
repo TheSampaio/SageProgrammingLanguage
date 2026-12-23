@@ -15,6 +15,12 @@ namespace Sage.Utilities
     public static class DiagnosticOutput
     {
         private const string FlagName = "--diagnostics";
+
+        /// <summary>
+        /// Version of the JSON diagnostic contract. Minor versions only add fields; a removed or retyped
+        /// field requires a new major version. 1.0 was the unversioned 0.35 shape; 1.1 adds this field and <c>category</c>.
+        /// </summary>
+        public const string SchemaVersion = "1.1";
         private static readonly Dictionary<string, string> SourcePaths = new(StringComparer.OrdinalIgnoreCase);
         private static readonly JsonWriterOptions WriterOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -62,14 +68,34 @@ namespace Sage.Utilities
                 DiagnosticCatalog.RuleFor(code), related is { Count: > 0 } ? related : null,
                 suggestion ?? DiagnosticCatalog.SuggestionFor(code));
 
-        /// <summary>Builds the diagnostic for any exception, mapping non-language failures to the file-less tool-failure code.</summary>
+        /// <summary>
+        /// Builds the diagnostic for any exception. Expected environment and tool failures map to the file-less
+        /// tool-failure code; any other exception is a compiler defect and maps to the internal-error code.
+        /// </summary>
         public static Diagnostic FromException(Exception exception, string? currentFile)
         {
             if (exception is CompilerException compiler)
                 return Create(currentFile ?? "main.sg", compiler.Line, compiler.Column, compiler.ErrorCode, compiler.Message,
                     compiler.Related, compiler.Suggestion);
-            return Create(null, 0, 0, DiagnosticCatalog.ToolFailureCode, exception.Message.Trim());
+            if (IsToolFailure(exception))
+                return Create(null, 0, 0, DiagnosticCatalog.ToolFailureCode, exception.Message.Trim());
+            return Create(currentFile, 0, 0, DiagnosticCatalog.InternalErrorCode, InternalErrorMessage(exception));
         }
+
+        /// <summary>
+        /// True for failures caused by the environment rather than by the compiler: tool and process failures,
+        /// file-system errors, and invalid command-line usage (exactly <see cref="ArgumentException"/>, not its
+        /// subclasses such as <see cref="ArgumentOutOfRangeException"/>, which signal defects).
+        /// </summary>
+        public static bool IsToolFailure(Exception exception) =>
+            exception is ToolFailureException or IOException or UnauthorizedAccessException
+                or System.ComponentModel.Win32Exception
+            || exception.GetType() == typeof(ArgumentException);
+
+        /// <summary>The message reported for an internal compiler error; names the exception type for bug reports.</summary>
+        public static string InternalErrorMessage(Exception exception) =>
+            $"Internal compiler error ({exception.GetType().Name}): {exception.Message.Trim()} " +
+            "This is a compiler bug; please report it with the source that triggered it.";
 
         /// <summary>Writes one diagnostic as a single JSON line to standard output.</summary>
         public static void Write(Diagnostic diagnostic) => Console.Out.WriteLine(ToJson(diagnostic));
@@ -81,8 +107,10 @@ namespace Sage.Utilities
             using (var writer = new Utf8JsonWriter(stream, WriterOptions))
             {
                 writer.WriteStartObject();
+                writer.WriteString("schemaVersion", SchemaVersion);
                 writer.WriteString("code", diagnostic.Code);
                 writer.WriteString("severity", diagnostic.Severity);
+                if (DiagnosticCatalog.CategoryFor(diagnostic.Code) is { } category) writer.WriteString("category", category);
                 if (diagnostic.File != null)
                 {
                     writer.WriteString("file", diagnostic.File);

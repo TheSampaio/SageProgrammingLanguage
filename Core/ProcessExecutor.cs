@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Text;
 using Sage.Utilities;
 
@@ -81,7 +81,7 @@ namespace Sage.Core
             // If the tool returns an exit code other than 0, it means compilation or linking failed
             if (process.ExitCode != 0)
             {
-                throw new InvalidOperationException($"Process failed ({fileName}):\n{error}\n{output}");
+                throw new ToolFailureException($"Process failed ({fileName}):\n{error}\n{output}");
             }
 
             return (output.ToString(), error.ToString());

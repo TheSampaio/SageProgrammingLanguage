@@ -1,4 +1,4 @@
-# Compiler diagnostics (v0.35.0)
+# Compiler diagnostics (v0.40.0)
 
 Sage reports each failure as `file(line,col): error CODE: message`. The compiler stops at the first
 diagnostic, so one compilation yields at most one diagnostic (the lexer may add more before parsing
@@ -12,6 +12,7 @@ successful compilations print only the usual build line.
 ```powershell
 sage --diagnostics json build          # or: sage build --diagnostics=json
 sage --diagnostics json path\to\file.sg
+sage check --diagnostics json          # analyze only, no native toolchain
 ```
 
 `--diagnostics json` (also `--diagnostics=json`) prints one JSON object per diagnostic, one per line, to
@@ -23,8 +24,10 @@ Do not combine `--diagnostics json` with `--verbose`, which prints progress text
 
 | Field | Type | Present | Meaning |
 | --- | --- | --- | --- |
+| `schemaVersion` | string | always | Version of this JSON contract, currently `1.1`. Minor versions only add fields; removing or retyping a field needs a new major version. Objects without it are the 1.0 shape (v0.35-v0.39). |
 | `code` | string | always | Stable diagnostic code from the table below. |
 | `severity` | string | always | `error` (the compiler has no warnings yet). |
+| `category` | string | always | Stable group of the code: `syntax`, `types`, `unsafe`, `allocation`, `ownership`, `declarations`, `calls`, `borrowing`, `arrays`, `resources`, `interop`, `strings` or `tooling`. |
 | `file` | string | source diagnostics | File name exactly as in the human output. Omitted for `S900`. |
 | `path` | string | when the file was read | Absolute path of that source file. |
 | `line`, `column` | number | when located | 1-based position. Omitted for failures without a source location. |
@@ -38,10 +41,14 @@ Each `related` entry may hold `symbol`, `note`, `file`, `line`, and `column`. Ow
 conflicting borrow.
 
 ```json
-{"code":"S140","severity":"error","file":"main.sg","path":"C:\\proj\\src\\main.sg","line":6,"column":10,"message":"Owner 'f' was moved by passing it to 'take' at (5,5) and cannot be used here.","rule":"A moved owner cannot be used again.","related":[{"symbol":"f","note":"invalidated by passing it to 'take'","file":"main.sg","line":5,"column":5}],"suggestion":"Use the owner before it is moved, or move it only on its last use."}
+{"schemaVersion":"1.1","code":"S140","severity":"error","category":"ownership","file":"main.sg","path":"C:\\proj\\src\\main.sg","line":6,"column":10,"message":"Owner 'f' was moved by passing it to 'take' at (5,5) and cannot be used here.","rule":"A moved owner cannot be used again.","related":[{"symbol":"f","note":"invalidated by passing it to 'take'","file":"main.sg","line":5,"column":5}],"suggestion":"Use the owner before it is moved, or move it only on its last use."}
 ```
 
 The process exit status is unchanged: `1` for any failure, `0` otherwise.
+
+### Tool failures and internal errors
+
+`S900` reports an expected failure outside the language: a missing file, invalid command-line usage, or a native toolchain or process error. `S901` reports an unexpected exception inside the compiler. It is always a compiler bug, never a property of the program: the message names the exception type, and Debug builds also print the stack trace. `tests/frontend-robustness.ps1` feeds deterministic mutations of the Sandbox sources to `sage check` and fails on any `S900`/`S901`, non-JSON output, or silent failure.
 
 ### Editor integration
 
@@ -93,6 +100,10 @@ are not language diagnostics, such as a missing entry point or a native toolchai
 | S110 | Member access must name a declared field. |  |
 | S111 | Only arrays and raw pointers can be indexed. |  |
 | S112 | An array index must be an integer. |  |
+| S113 | An integer literal must be representable in its fixed-width destination type. | Use a wider destination type or a value inside its range. |
+| S114 | Comparisons require two numeric values or two values of the same scalar, string, or pointer type. | Compare fields or converted values of matching types. |
+| S115 | Integer division and remainder by the constant zero are rejected. |  |
+| S116 | A struct cannot contain itself by value, directly or through other structs or arrays. | Store the recursive part outside the struct, for example in a collection indexed by position. |
 
 ### Unsafe contexts
 
@@ -206,3 +217,4 @@ are not language diagnostics, such as a missing entry point or a native toolchai
 | Code | Rule | Suggestion |
 | --- | --- | --- |
 | S900 | The compiler or an external tool (file system, native toolchain) failed before producing a language diagnostic. |  |
+| S901 | The compiler must report invalid input as a language diagnostic; an unexpected internal failure is a compiler bug. | Report the issue with the smallest source that reproduces it. |

@@ -23,8 +23,12 @@ namespace Sage.Core.Build
         /// <summary>Compiler driver for generated C modules.</summary>
         public const string CCompiler = "gcc";
 
-        /// <summary>Flags used for every generated C module (the language standard Sage targets).</summary>
-        public static readonly IReadOnlyList<string> CFlags = ["-std=c11"];
+        /// <summary>
+        /// Flags used for every generated C module: the language standard Sage targets, and <c>-fwrapv</c>,
+        /// which defines signed integer overflow as two's-complement wrapping (Sage semantics, see
+        /// docs/arithmetic.md) instead of C undefined behavior.
+        /// </summary>
+        public static readonly IReadOnlyList<string> CFlags = ["-std=c11", "-fwrapv"];
 
         /// <summary>Compiler driver for C++ sources and generated C++ adapters.</summary>
         public const string CppCompiler = "g++";
