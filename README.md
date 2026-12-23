@@ -30,13 +30,15 @@ The project strictly follows **SOLID principles** and **Clean Code** architectur
 * **Developer Tooling:** Standardized **JSON** debug outputs for Tokens (`.tok.json`) and Abstract Syntax Trees (`.ast.json`).
 
 
-## Dependencies
+## Getting Started
+
+### Dependencies
 
 Sage acts as a transpiler (Source-to-Source), converting your `.sg` code into optimized C. To finalize the build into a native executable, it relies on an external C toolchain.
 
 * **GCC (GNU Compiler Collection):** Required
 
-### Linux (Debian/Ubuntu) Installation
+#### Linux (Debian/Ubuntu) Installation
 
 On Debian-based systems, the easiest way to get everything you need is by installing the `build-essential` package.
 
@@ -53,11 +55,11 @@ sudo apt update && sudo apt install build-essential
 gcc --version
 ```
 
-# Windows Installation (w64devkit — Recommended)
+#### Windows Installation (w64devkit — Recommended)
 
 For Windows, we recommend using **w64devkit**, a portable and lightweight MinGW-w64 GCC toolchain that works directly in CMD, PowerShell, and VS Code — without MSYS2.
 
-## 1. Download w64devkit
+##### 1. Download w64devkit
 
 1. Go to:
    [https://www.mingw-w64.org/](https://www.mingw-w64.org/)
@@ -81,7 +83,7 @@ w64devkit-<version>.zip
 
 (Example: `w64devkit-1.20.0.zip`)
 
-## 2. Extract the Toolchain
+##### 2. Extract the Toolchain
 
 Extract the `.zip` file to a permanent location, for example:
 
@@ -95,7 +97,7 @@ After extraction, you should have:
 C:\Program Files\w64devkit\bin\gcc.exe
 ```
 
-## 3. Add GCC to the Windows PATH
+##### 3. Add GCC to the Windows PATH
 
 To use `gcc` from CMD, PowerShell, or VS Code:
 
@@ -114,7 +116,7 @@ C:\Program Files\w64devkit\bin
 8. Click **OK** on all dialogs
 9. Close and reopen your terminal
 
-## 4. Verify Installation
+##### 4. Verify Installation
 
 Open a new **Command Prompt (CMD)** and run:
 
@@ -136,7 +138,7 @@ Then:
 * The terminal was not restarted
 * The folder path is incorrect
 
-## Why w64devkit?
+##### Why w64devkit?
 
 * No MSYS2 required
 * No special shell required
@@ -150,35 +152,19 @@ This setup allows Sage to generate C code and compile it immediately using:
 gcc output.c -o program.exe
 ```
 
-Sage acts as a transpiler (Source-to-Source), converting your `.sg` code into optimized C. To finalize the build into a native executable, it relies on an external C toolchain.
+#### Windows alternative: MinGW-w64 via MSYS2
 
-* **GCC (GNU Compiler Collection):** [Official Website]() — **Required**
+If you already use MSYS2, its MinGW-w64 toolchain also works.
 
-### Linux (Debian/Ubuntu) Installation
+##### 1. Install MSYS2
 
-On Debian-based systems, the easiest way to get everything you need is by installing the `build-essential` package.
-
-1. Open your terminal.
-2. Run the following command:
-```bash
-sudo apt update && sudo apt install build-essential
-```
-
-3. Verify the installation by typing `gcc --version`.
-
-### Windows (MinGW-w64) Installation
-
-For Windows, we recommend using **MinGW-w64** via MSYS2 for a modern and stable environment.
-
-#### 1. Install MSYS2
-
-* Download and run the installer from [msys2.org]().
+* Download and run the installer from [msys2.org](https://www.msys2.org/).
 * Once finished, open the **MSYS2 UCRT64** terminal and run:
 ```bash
 pacman -S mingw-w64-ucrt-x86_64-gcc
 ```
 
-#### 2. Adding to System PATH
+##### 2. Adding to System PATH
 
 To run `gcc` from any terminal (PowerShell, CMD, or VS Code), you must add it to your Environment Variables:
 
@@ -189,7 +175,9 @@ To run `gcc` from any terminal (PowerShell, CMD, or VS Code), you must add it to
 5. Click **OK** on all windows.
 6. **Restart your terminal** and type `gcc --version` to confirm.
 
-## Compiler Pipeline
+## Architecture
+
+### Compiler Pipeline
 
 1. **Lexer:** Converts source code into a sequence of strictly typed `Tokens`.
 2. **Parser:** Builds a hierarchical **Abstract Syntax Tree (AST)** using recursive descent.
@@ -197,7 +185,44 @@ To run `gcc` from any terminal (PowerShell, CMD, or VS Code), you must add it to
 4. **Code Generator:** Traverses the AST to emit optimized C11 code, handling ABI compliance and C-style type mapping.
 5. **Native Toolchain:** Invokes GCC to compile the intermediate C code into a final binary.
 
-## Syntax Example
+### Standard Library
+
+The bundled standard library (`Sandbox/std/`) doubles as the reference for idiomatic Sage:
+
+| Module    | Purpose                                                                 |
+|-----------|-------------------------------------------------------------------------|
+| `console` | Terminal I/O (`print`, `print_line`, `read`, `run`).                    |
+| `memory`  | Raw heap primitives (`alloc`/`release`, `unsafe`). Prefer plain values, `text`, `int_vector`. |
+| `file`    | Legacy raw `FILE*` I/O (`unsafe`). Deprecated: use `byte_file` with `Text` paths. |
+| `byte_file` | Owned binary byte/block/Text I/O, bounded ASCII byte or `Text` paths, read-only input, explicit outcomes and consuming close. |
+| `byte_buffer` | Owned fixed-capacity byte storage, checked initialized-prefix access and consuming release. |
+| `text`    | Owned fixed-capacity text: append, compare, print and bounded line input without `unsafe`. |
+| `int_vector` | Owned growable `i32` vector with a fixed limit, checked access and explicit growth outcomes. |
+| `http_client` | Safe `get`/`post`/`download` over `Text`: curl started without a shell, bounded responses. Legacy `str` helpers stay `unsafe`. |
+| `http_server` | Owned `HttpListener` (Winsock, links `ws2_32`): bounded `accept`, `respond`, automatic socket cleanup. |
+| `test`    | Unit-testing assertions that emit `[PASS]`/`[FAIL]` lines.              |
+
+The `std` directory contains only `.sg` files. Native support ships with the
+compiler in `Runtime/include`. Since v0.19.0, import `http_client` and
+`http_server` instead of `http` and `server`; see [the migration notes](docs/std-layout.md).
+
+The [owned byte buffer](docs/byte-buffers.md) supports safe creation, shared reads,
+exclusive mutation, and automatic cleanup without exposing native storage.
+[Strings](docs/strings.md) explains literals and `$"..."` interpolation. [Owned text](docs/text.md) adds safe strings and bounded `read_line`, [`int_vector`](docs/int-vector.md)
+a bounded growable collection; the
+[std migration audit](docs/std-migration.md) tracks the remaining unsafe APIs. Safe HTTP is described in [HTTP](docs/http.md).
+
+Direct native calls and legacy unbounded input helpers require an explicit
+`unsafe` context; see [migration and remaining contracts](docs/native-boundaries.md).
+
+Native builds are incremental: each generated C module is compiled to its own
+object in `obj/` and reused while its generated C, included headers, compiler
+version, flags and toolchain are unchanged. `sage build --clean` (also `run`
+or an explicit file) forces a full rebuild; see [incremental builds](docs/incremental-build.md).
+
+## Showcase
+
+### Syntax Example
 
 ```rust
 use console;
@@ -263,7 +288,9 @@ func main(): none
 }
 ```
 
-## Current memory model, `new` and FFI
+## Engineering Decisions
+
+### Current memory model, `new` and FFI
 
 Sage currently restricts raw pointers (`T*`, including `none*`) in
 ordinary code — declaring, casting to, or dereferencing one is a compile error. They are only
@@ -272,7 +299,7 @@ implicitly unsafe, since they cross into C. Safe code uses plain values that are
 copied, [moved, borrowed, and cleaned up automatically](docs/memory.md); native
 aliases created inside `unsafe` remain the programmer's responsibility.
 
-### Plain values instead of `new` / `delete`
+#### Plain values instead of `new` / `delete`
 
 ```rust
 use text;
@@ -292,7 +319,7 @@ Since v0.32.2, `new` and `delete` are manual memory management and are rejected
 outside `unsafe` (S133). Inside `unsafe` they remain a checked trusted boundary
 (moves, double deletion, and scope cleanup are still verified).
 
-### Raw pointers require `unsafe`
+#### Raw pointers require `unsafe`
 
 ```rust
 unsafe
@@ -304,7 +331,7 @@ unsafe
 }
 ```
 
-### Ergonomic FFI: interop aliases + opaque types
+#### Ergonomic FFI: interop aliases + opaque types
 
 C interop aliases (`c_int`, `c_uint`, `c_char`, `c_size_t`, `c_void`, …) map onto the *native*
 C types so bindings line up with real headers. Opaque C types are declared with `type Name;` and
@@ -325,7 +352,7 @@ module file
 }
 ```
 
-### Sage → C type mapping (quick reference)
+#### Sage → C type mapping (quick reference)
 
 | Sage            | C                | Notes                                  |
 |-----------------|------------------|----------------------------------------|
@@ -337,41 +364,6 @@ module file
 | `none*`         | `void*`          | Raw pointer — `unsafe` only            |
 | `c_int`, `c_uint`, `c_char`, `c_size_t`, `c_void`, … | `int`, `unsigned int`, `char`, `size_t`, `void`, … | FFI interop aliases (native width) |
 | `type Name;`    | `Name`           | Opaque C type (from an extern header)  |
-
-## Standard Library
-
-The bundled standard library (`Sandbox/std/`) doubles as the reference for idiomatic Sage:
-
-| Module    | Purpose                                                                 |
-|-----------|-------------------------------------------------------------------------|
-| `console` | Terminal I/O (`print`, `print_line`, `read`, `run`).                    |
-| `memory`  | Raw heap primitives (`alloc`/`release`, `unsafe`). Prefer plain values, `text`, `int_vector`. |
-| `file`    | Legacy raw `FILE*` I/O (`unsafe`). Deprecated: use `byte_file` with `Text` paths. |
-| `byte_file` | Owned binary byte/block/Text I/O, bounded ASCII byte or `Text` paths, read-only input, explicit outcomes and consuming close. |
-| `byte_buffer` | Owned fixed-capacity byte storage, checked initialized-prefix access and consuming release. |
-| `text`    | Owned fixed-capacity text: append, compare, print and bounded line input without `unsafe`. |
-| `int_vector` | Owned growable `i32` vector with a fixed limit, checked access and explicit growth outcomes. |
-| `http_client` | Safe `get`/`post`/`download` over `Text`: curl started without a shell, bounded responses. Legacy `str` helpers stay `unsafe`. |
-| `http_server` | Owned `HttpListener` (Winsock, links `ws2_32`): bounded `accept`, `respond`, automatic socket cleanup. |
-| `test`    | Unit-testing assertions that emit `[PASS]`/`[FAIL]` lines.              |
-
-The `std` directory contains only `.sg` files. Native support ships with the
-compiler in `Runtime/include`. Since v0.19.0, import `http_client` and
-`http_server` instead of `http` and `server`; see [the migration notes](docs/std-layout.md).
-
-The [owned byte buffer](docs/byte-buffers.md) supports safe creation, shared reads,
-exclusive mutation, and automatic cleanup without exposing native storage.
-[Strings](docs/strings.md) explains literals and `$"..."` interpolation. [Owned text](docs/text.md) adds safe strings and bounded `read_line`, [`int_vector`](docs/int-vector.md)
-a bounded growable collection; the
-[std migration audit](docs/std-migration.md) tracks the remaining unsafe APIs. Safe HTTP is described in [HTTP](docs/http.md).
-
-Direct native calls and legacy unbounded input helpers require an explicit
-`unsafe` context; see [migration and remaining contracts](docs/native-boundaries.md).
-
-Native builds are incremental: each generated C module is compiled to its own
-object in `obj/` and reused while its generated C, included headers, compiler
-version, flags and toolchain are unchanged. `sage build --clean` (also `run`
-or an explicit file) forces a full rebuild; see [incremental builds](docs/incremental-build.md).
 
 ## Testing
 
