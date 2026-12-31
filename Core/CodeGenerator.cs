@@ -445,6 +445,18 @@ namespace Sage.Core
             return $"({node.Left.Accept(this)} {op} {node.Right.Accept(this)})";
         }
 
+        public string Visit(ConditionalExpressionNode node)
+        {
+            string condition = node.Condition.Accept(this);
+            string whenTrue = node.WhenTrue.Accept(this);
+            string whenFalse = node.WhenFalse.Accept(this);
+            string resultType = node.ResultType!;
+            if (!TypeSystem.IsNumeric(resultType)) return $"(({condition}) ? ({whenTrue}) : ({whenFalse}))";
+
+            string cType = TypeSystem.ToCType(resultType);
+            return $"(({cType})(({condition}) ? ({cType})({whenTrue}) : ({cType})({whenFalse})))";
+        }
+
         public string Visit(CastExpressionNode node)
         {
             string expression = node.Expression.Accept(this);
@@ -723,6 +735,7 @@ namespace Sage.Core
                 ForNode loop => new[] { loop.Initializer, loop.Condition, loop.Increment, loop.Body }.OfType<AstNode>(),
                 UnsafeBlockNode block => new[] { block.Body },
                 BinaryExpressionNode binary => new[] { binary.Left, binary.Right },
+                ConditionalExpressionNode conditional => new[] { conditional.Condition, conditional.WhenTrue, conditional.WhenFalse },
                 AssignmentNode assignment => new[] { assignment.Target, assignment.Expression },
                 UnaryExpressionNode unary => new[] { unary.Operand },
                 CastExpressionNode cast => new[] { cast.Expression },

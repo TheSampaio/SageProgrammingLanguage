@@ -247,6 +247,13 @@ namespace Sage.Core
             if (node.IsResourceNullComparison) AddHeader("stddef.h");
             node.Left.Accept(this); node.Right.Accept(this); return "";
         }
+        public string Visit(ConditionalExpressionNode node)
+        {
+            node.Condition.Accept(this);
+            node.WhenTrue.Accept(this);
+            node.WhenFalse.Accept(this);
+            return "";
+        }
         public string Visit(UnaryExpressionNode node) { node.Operand.Accept(this); return ""; }
         public string Visit(CastExpressionNode node) { node.Expression.Accept(this); return ""; }
         public string Visit(MemberAccessNode node) { node.Object.Accept(this); return ""; }

@@ -522,6 +522,7 @@ namespace Sage.Core
                 return "b8";
             }
             string lhs = node.Left.Accept(this);
+            var beforeRight = IsLogicalOp(node.Operator) ? _symbolTable.CaptureOwnership() : null;
             string rhs = node.Right.Accept(this);
             RequireValueContract(node.Left);
             RequireValueContract(node.Right);
@@ -536,6 +537,7 @@ namespace Sage.Core
             {
                 if (lhs != "b8" || rhs != "b8")
                     throw new CompilerException(node, "S107", "Logical operators require b8.");
+                MergeConditionalOwnership(beforeRight!);
                 return "b8";
             }
 
@@ -545,6 +547,48 @@ namespace Sage.Core
                 TryGetIntegerLiteral(node.Right, out var divisor) && divisor.IsZero)
                 throw new CompilerException(node.Right, "S115", "Integer division or remainder by the constant zero is undefined behavior.");
             return dominantType;
+        }
+
+        public string Visit(ConditionalExpressionNode node)
+        {
+            CheckCondition(node.Condition);
+            var before = _symbolTable.CaptureOwnership();
+            string trueType = AnalyzeConditionalBranch(node.WhenTrue);
+            var whenTrue = _symbolTable.CaptureOwnership();
+            SymbolTable.RestoreOwnership(before);
+            string falseType = AnalyzeConditionalBranch(node.WhenFalse);
+            MergeConditionalOwnership(whenTrue);
+
+            string? resultType = trueType == falseType ? trueType : TypeSystem.GetDominantType(trueType, falseType);
+            if (resultType == null)
+                throw new CompilerException(node, "S117", $"Conditional branches have incompatible types '{trueType}' and '{falseType}'.");
+
+            if (node.WhenTrue is LiteralNode trueLiteral) RequireRepresentableInteger(trueLiteral, resultType);
+            if (node.WhenFalse is LiteralNode falseLiteral) RequireRepresentableInteger(falseLiteral, resultType);
+            node.ResultType = resultType;
+            node.VariableType = resultType;
+            return resultType;
+        }
+
+        private string AnalyzeConditionalBranch(AstNode branch)
+        {
+            string type = branch.Accept(this);
+            branch.VariableType = type;
+            RequireValueContract(branch);
+            if (type is "none" or "c_void" or "struct" || TypeSystem.IsArrayType(type) ||
+                TypeSystem.IsBorrowType(type) || TypeSystem.IsOpaqueType(type) || IsFunctionIdentifier(branch))
+                throw new CompilerException(branch, "S117", "A conditional branch must produce a value that can be selected by value.");
+            return type;
+        }
+
+        private bool IsFunctionIdentifier(AstNode node) =>
+            node is IdentifierNode identifier && _symbolTable.Resolve(identifier.Name) is { IsFunction: true };
+
+        private static void MergeConditionalOwnership(Dictionary<SymbolMetadata, OwnershipState> otherPath)
+        {
+            foreach (var (symbol, alternative) in otherPath)
+                if (symbol.Ownership.Kind != alternative.Kind)
+                    symbol.Ownership = InvalidatedOnSomePath(alternative, symbol.Ownership);
         }
 
         /// <summary>
@@ -1055,7 +1099,7 @@ namespace Sage.Core
 
         private void CheckCondition(AstNode condition)
         {
-            if (condition.Accept(this) != "b8")
+            if (condition.Accept(this) != "b8" || IsFunctionIdentifier(condition))
                 throw new CompilerException(condition, "S104", "Condition must be b8.");
         }
 
@@ -1392,6 +1436,8 @@ namespace Sage.Core
             MemberAccessNode member => IsPureBorrowCallArgument(member.Object),
             ArrayAccessNode array => IsPureBorrowCallArgument(array.Array) && IsPureBorrowCallArgument(array.Index),
             BinaryExpressionNode binary => IsPureBorrowCallArgument(binary.Left) && IsPureBorrowCallArgument(binary.Right),
+            ConditionalExpressionNode conditional => IsPureBorrowCallArgument(conditional.Condition) &&
+                IsPureBorrowCallArgument(conditional.WhenTrue) && IsPureBorrowCallArgument(conditional.WhenFalse),
             UnaryExpressionNode unary when unary.Operator != TokenType.PlusPlus => IsPureBorrowCallArgument(unary.Operand),
             CastExpressionNode cast => IsPureBorrowCallArgument(cast.Expression),
             StructInitializationNode structure => structure.Fields.Values.All(IsPureBorrowCallArgument),

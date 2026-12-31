@@ -623,7 +623,7 @@ namespace Sage.Core
 
         private AstNode ParseAssignment()
         {
-            var expr = ParseLogicalOr();
+            var expr = ParseConditional();
             if (Match(TokenType.Equals))
             {
                 var opToken = Current;
@@ -634,6 +634,18 @@ namespace Sage.Core
                 throw new CompilerException(opToken, "S005", "Invalid assignment target.");
             }
             return expr;
+        }
+
+        private AstNode ParseConditional()
+        {
+            var condition = ParseLogicalOr();
+            var question = Current;
+            if (!Match(TokenType.QuestionMark)) return condition;
+
+            var whenTrue = ParseExpression();
+            Consume(TokenType.Colon, "Expected ':' after the true branch of the conditional expression.");
+            var whenFalse = ParseConditional();
+            return CreateNode(new ConditionalExpressionNode(condition, whenTrue, whenFalse), question);
         }
 
         private AstNode ParseLogicalOr()
@@ -780,12 +792,11 @@ namespace Sage.Core
                     throw new CompilerException(startToken, "S011", "Empty interpolation expression.");
 
                 string? format = null;
-                int lastColonIdx = exprStr.LastIndexOf(':');
-
-                if (lastColonIdx != -1 && (lastColonIdx == 0 || exprStr[lastColonIdx - 1] != ':'))
+                int formatColon = FindInterpolationFormatColon(exprStr);
+                if (formatColon != -1)
                 {
-                    format = exprStr[(lastColonIdx + 1)..];
-                    exprStr = exprStr[..lastColonIdx];
+                    format = exprStr[(formatColon + 1)..];
+                    exprStr = exprStr[..formatColon];
                 }
 
                 // Offset past '$"' and the preceding text so diagnostics point into the literal.
@@ -794,6 +805,7 @@ namespace Sage.Core
                 var subParser = new Parser(subTokens, _fileName);
 
                 var parsedExpr = subParser.ParseExpression();
+                subParser.Consume(TokenType.EndOfFile, "Unexpected token after the interpolation expression.");
                 parsedExpr.FormatSpecifier = format;
 
                 interpNode.Parts.Add(parsedExpr);
@@ -806,6 +818,26 @@ namespace Sage.Core
                 interpNode.Parts.Add(CreateNode(new LiteralNode(value[lastClose..], "str"), startToken));
 
             return interpNode;
+        }
+
+        private static int FindInterpolationFormatColon(string expression)
+        {
+            int pendingConditionals = 0;
+            for (int i = 0; i < expression.Length; i++)
+            {
+                if (expression[i] == '?') pendingConditionals++;
+                if (expression[i] != ':') continue;
+
+                if (i + 1 < expression.Length && expression[i + 1] == ':')
+                {
+                    i++;
+                    continue;
+                }
+
+                if (pendingConditionals == 0) return i;
+                pendingConditionals--;
+            }
+            return -1;
         }
 
         /// <summary>Parses primary expressions: literals, identifiers, and parenthesized expressions.</summary>

@@ -3,6 +3,15 @@
 All notable changes to the Sage compiler. Versions follow [Semantic Versioning](https://semver.org/).
 History before 0.40.0 is recorded in the Git log and in `docs/validation-*.md`.
 
+## [1.1.0-rc.2] - 2026-12-30
+
+### Added
+- Conditional expressions (`condition ? whenTrue : whenFalse`), including in string
+  interpolation. See [conditional expressions](docs/arithmetic.md#conditional-expressions).
+
+### Fixed
+- Ownership analysis accounts for the skipped right operand of `&&` and `||`.
+
 ## [1.1.0-rc.1] - 2026-12-19
 
 Release candidate for the first stable line. No language feature was added; this version closes

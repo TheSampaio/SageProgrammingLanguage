@@ -45,6 +45,7 @@ namespace Sage.Utilities
             ["S115"] = ("Integer division and remainder by the constant zero are rejected.", null),
             ["S116"] = ("A struct cannot contain itself by value, directly or through other structs or arrays.",
                 "Store the recursive part outside the struct, for example in a collection indexed by position."),
+            ["S117"] = ("Conditional branches must produce values of the same type or numeric values with a common promoted type.", null),
             ["S120"] = ("A raw pointer in a function signature requires an unsafe function.",
                 "Declare the function 'unsafe func', or use a safe reference."),
             ["S121"] = ("A raw pointer variable requires an unsafe context.",
