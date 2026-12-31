@@ -222,6 +222,8 @@ or an explicit file) forces a full rebuild; see [incremental builds](docs/increm
 
 ## Showcase
 
+![Compiling and running a Sage program from the console](docs/media/showcase-console.webp)
+
 ### Syntax Example
 
 ```rust
