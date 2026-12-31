@@ -47,6 +47,15 @@ $cases = @(
     @{ Name = 'mutually_recursive_structs'; Code = 'struct A { b: B; } struct B { a: A; } func main(): none {}'; Error = 'S116' },
     @{ Name = 'nested_struct'; Code = 'struct A { x: i32; } struct B { a: A; items: A[2]; } func main(): none {}' },
     @{ Name = 'pointer_indirection_struct'; Code = 'unsafe func main(): none {} struct Node { value: i32; }' }
+
+    @{ Name = 'conditional_condition_type'; Code = 'func main(): none { var x: i32 = 1 ? 2 : 3; }'; Error = 'S104' },
+    @{ Name = 'conditional_branch_types'; Code = 'func main(): none { var x: i32 = true ? 1 : false; }'; Error = 'S117' },
+    @{ Name = 'conditional_missing_colon'; Code = 'func main(): none { var x: i32 = true ? 1; }'; Error = 'S001' },
+    @{ Name = 'conditional_array'; Code = 'func main(): none { var a: i32[2] = {1, 2}; var b: i32[2] = true ? a : a; }'; Error = 'S117' },
+    @{ Name = 'conditional_resource'; Code = $resource + 'unsafe func main(): none { var f: OwnedFile = make(); true ? f : f; }'; Error = 'S191' },
+    @{ Name = 'conditional_consumes_once'; Code = $resource + 'unsafe func main(): none { var f: OwnedFile = make(); var used: b8 = true ? take(f) : take(f); }' },
+    @{ Name = 'conditional_maybe_consumes'; Code = $resource + 'unsafe func main(): none { var f: OwnedFile = make(); var used: b8 = true ? take(f) : false; take(f); }'; Error = 'S142' },
+    @{ Name = 'logical_maybe_consumes'; Code = $resource + 'unsafe func main(): none { var f: OwnedFile = make(); var used: b8 = false && take(f); take(f); }'; Error = 'S142' }
 )
 
 try {

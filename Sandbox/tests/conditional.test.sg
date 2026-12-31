@@ -1,0 +1,54 @@
+use test;
+use text;
+
+struct Pair { value: i32; }
+
+var checks: i32 = 0;
+var branch_calls: i32 = 0;
+
+func condition(value: b8): b8
+{
+    checks++;
+    return value;
+}
+
+func branch(value: i32): i32
+{
+    branch_calls++;
+    return value;
+}
+
+func label(value: b8): str
+{
+    return value ? "yes" : "no";
+}
+
+func main(): none
+{
+    var result: i32 = condition(true) ? branch(10) : branch(20);
+    test::assert_eq_i32("conditional_true", result, 10);
+    result = condition(false) ? branch(30) : branch(40);
+    test::assert_eq_i32("conditional_false", result, 40);
+    test::assert_eq_i32("condition_once_per_expression", checks, 2);
+    test::assert_eq_i32("only_selected_branch_runs", branch_calls, 2);
+
+    test::assert_eq_i32("conditional_precedence", true || false ? 2 + 3 * 4 : 0, 14);
+    test::assert_eq_i32("conditional_right_associative", true ? 1 : true ? 2 : 3, 1);
+    test::assert_eq_i32("conditional_nested_true_branch", true ? false ? 1 : 2 : 3, 2);
+    test::assert_eq_f64("conditional_numeric_promotion", true ? 7 : 0.5, 7.0);
+    test::assert_eq_i32("conditional_assignment_branch", true ? (result = 9) : 0, 9);
+    test::assert_eq_i32("conditional_assignment_effect", result, 9);
+    var flag: b8 = true;
+    test::assert_eq_i32("conditional_assignment_as_condition", (flag = false) ? 1 : 2, 2);
+    test::assert_eq_str("conditional_string", label(false), "no");
+
+    var left: Pair = { value = 1 };
+    var right: Pair = { value = 2 };
+    var picked: Pair = false ? left : right;
+    test::assert_eq_i32("conditional_struct", picked.value, 2);
+    var nums: i32[2] = { 11, 22 };
+    test::assert_eq_i32("conditional_checked_index", false ? nums[result] : nums[1], 22);
+
+    var message: Text = $"{true ? 7 : 0} [{false ? 0 : true ? 7 : 9:03d}]";
+    test::assert_true("conditional_interpolation", message.equals_str("7 [007]"));
+}

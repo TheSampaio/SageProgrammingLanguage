@@ -387,7 +387,7 @@ file directly with `sage <file>.test.sg` and read the `[PASS]`/`[FAIL]` output.
 
 ## Project Status
 
-The project is currently in **v1.1.0-rc.1 (Release Candidate)**. See the
+The project is currently in **v1.1.0-rc.2 (Release Candidate)**. See the
 [changelog](CHANGELOG.md), [release notes](docs/release-notes-1.1.0.md), and
 [known limitations](docs/known-limitations.md). Run the whole regression suite with
 `tests/run-all.ps1 -CompilerDll <Sage.dll>`.
@@ -440,7 +440,7 @@ Header parsing with Clang is deferred; see [C++ interop](docs/cpp-interop.md).
 
 * [x] **CLI & Project System** (`new`, `build`, `run`, `--version`)
 * [x] **Variable Declarations** (`var`) & **Constants** (`const`)
-* [x] **Control Flow** (`if`, `else`, `while`, `for`)
+* [x] **Control Flow** (`if`, `else`, `while`, `for`, [`?:`](docs/arithmetic.md#conditional-expressions))
 * [x] **FFI / External Functions** (`extern`)
 * [x] **Header Tree-Shaking** (Normalized & Optimized C output)
 * [x] **Logical & Comparison Operators** (`&&`, `||`, `!`, `==`, etc.)

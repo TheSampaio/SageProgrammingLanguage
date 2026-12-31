@@ -70,6 +70,7 @@
         AmpersandAmpersand, // &&
         Ampersand,          // & (borrow)
         PipePipe,     // ||
+        QuestionMark, // ?
 
         // --- Punctuation & Delimiters ---
         OpenParen,    // (

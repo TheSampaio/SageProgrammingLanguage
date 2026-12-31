@@ -18,6 +18,25 @@ Mixed numeric operands promote to the later type of `i8 u8 i16 u16 i32 u32 i64 u
 (for example `i32 + u32` is `u32`, `i64 + f32` is `f32`), exactly as before; other arithmetic
 operands are rejected (S108). `as` casts use C conversion semantics.
 
+## Conditional expressions
+
+`condition ? whenTrue : whenFalse` evaluates the `b8` condition once, then evaluates and returns
+the value of the selected branch. Both branches are checked at compile time.
+
+```sage
+var label: str = score >= 60 ? "pass" : "retry";
+var grade: i32 = score >= 90 ? 3 : score >= 60 ? 2 : 1;
+```
+
+The operator binds more loosely than `||` and more tightly than assignment. Nested conditionals
+associate to the right. Branch types must match or promote through the numeric hierarchy above.
+An array, an owning reference, a native resource, or a value that contains native resources cannot
+be selected directly. Calls that consume resources can return ordinary values, and an owner that
+may have been consumed by either branch cannot be used after the expression.
+
+Inside an interpolated string, a colon after the complete conditional starts the optional format,
+as in `$"{ready ? 7 : 0:03d}"`.
+
 ## Runtime behavior
 
 - Signed and unsigned integer overflow wraps modulo 2^N. Generated C is compiled with `-fwrapv`, so

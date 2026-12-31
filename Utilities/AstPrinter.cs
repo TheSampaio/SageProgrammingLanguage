@@ -147,6 +147,15 @@ namespace Sage.Utilities
             Right = node.Right.Accept(this)
         };
 
+        /// <summary>Visits a conditional expression.</summary>
+        public object Visit(ConditionalExpressionNode node) => new
+        {
+            Type = "ConditionalExpression",
+            Condition = node.Condition.Accept(this),
+            WhenTrue = node.WhenTrue.Accept(this),
+            WhenFalse = node.WhenFalse.Accept(this)
+        };
+
         /// <summary>Visits a unary operation (prefix or postfix).</summary>
         public object Visit(UnaryExpressionNode node) => new
         {

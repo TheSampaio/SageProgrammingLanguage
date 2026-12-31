@@ -72,6 +72,9 @@ namespace Sage.Interfaces
         /// <summary>Visits a binary operation such as arithmetic, comparison, or logical operations.</summary>
         T Visit(BinaryExpressionNode node);
 
+        /// <summary>Visits a conditional expression (<c>condition ? whenTrue : whenFalse</c>).</summary>
+        T Visit(ConditionalExpressionNode node);
+
         /// <summary>Visits a unary operation such as logical NOT, negation, or increments.</summary>
         T Visit(UnaryExpressionNode node);
 
